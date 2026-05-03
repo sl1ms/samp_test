@@ -31,26 +31,79 @@ stock bool:FACTION:IsVehicleValid(vehicleId)
     return (1 <= vehicleId <= MAX_VEHICLES);
 }
 
+stock FACTION:GetFactionStaticId(factionIndex)
+{
+    if(factionIndex < 0 || factionIndex >= MAX_FACTIONS)
+    {
+        return 0;
+    }
+    return GetFactionData(factionIndex, FACTION_STATIC_ID);
+}
+
+stock FACTION:GetFreeFactionIndex()
+{
+    for(new factionIndex = 0; factionIndex < MAX_FACTIONS; factionIndex++)
+    {
+        if(!GetFactionData(factionIndex, FACTION_EXISTS))
+        {
+            return factionIndex;
+        }
+    }
+    return INVALID_FACTION_INDEX;
+}
+
+stock FACTION:GetFactionIndexByStaticId(factionStaticId)
+{
+    if(factionStaticId <= 0)
+    {
+        return INVALID_FACTION_INDEX;
+    }
+
+    for(new factionIndex = 0; factionIndex < MAX_FACTIONS; factionIndex++)
+    {
+        if(!GetFactionData(factionIndex, FACTION_EXISTS))
+        {
+            continue;
+        }
+
+        if(GetFactionData(factionIndex, FACTION_STATIC_ID) == factionStaticId)
+        {
+            return factionIndex;
+        }
+    }
+    return INVALID_FACTION_INDEX;
+}
+
+stock FACTION:GetFactionIndexByStaticIdOrNone(factionStaticId)
+{
+    if(factionStaticId <= 0)
+    {
+        return INVALID_FACTION_INDEX;
+    }
+    return FACTION:GetFactionIndexByStaticId(factionStaticId);
+}
+
 stock FACTION:ResetFactionData()
 {
-    for(new factionId = 0; factionId <= MAX_FACTIONS; factionId++)
+    for(new factionIndex = 0; factionIndex < MAX_FACTIONS; factionIndex++)
     {
-        SetFactionData(factionId, FACTION_EXISTS, false);
-        SetFactionData(factionId, FACTION_SQL_ID, 0);
-        SetFactionData(factionId, FACTION_TYPE, FACTION_TYPE_NONE);
-        format(GetFactionData(factionId, FACTION_NAME), MAX_FACTION_NAME, "");
-        SetFactionData(factionId, FACTION_BALANCE, 0);
-        SetFactionData(factionId, FACTION_MATERIALS, 0);
+        SetFactionData(factionIndex, FACTION_EXISTS, false);
+        SetFactionData(factionIndex, FACTION_SQL_ID, 0);
+        SetFactionData(factionIndex, FACTION_STATIC_ID, 0);
+        SetFactionData(factionIndex, FACTION_TYPE, FACTION_TYPE_NONE);
+        format(GetFactionData(factionIndex, FACTION_NAME), MAX_FACTION_NAME, "");
+        SetFactionData(factionIndex, FACTION_BALANCE, 0);
+        SetFactionData(factionIndex, FACTION_MATERIALS, 0);
 
-        g_FactionDeliveryRequested[factionId] = 0;
-        g_FactionDeliveryInTransit[factionId] = false;
+        g_FactionDeliveryRequested[factionIndex] = 0;
+        g_FactionDeliveryInTransit[factionIndex] = false;
 
         for(new rankNumber = 0; rankNumber <= MAX_FACTION_RANKS; rankNumber++)
         {
-            SetFactionRankData(factionId, rankNumber, FACTION_RANK_NUMBER, 0);
-            format(GetFactionRankData(factionId, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME, "");
-            SetFactionRankData(factionId, rankNumber, FACTION_RANK_PERMISSIONS, 0);
-            SetFactionRankData(factionId, rankNumber, FACTION_RANK_SKIN, 0);
+            SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NUMBER, 0);
+            format(GetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME, "");
+            SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_PERMISSIONS, 0);
+            SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_SKIN, 0);
         }
     }
 
@@ -64,7 +117,7 @@ stock FACTION:ResetFactionData()
 
     for(new playerId = 0; playerId < MAX_PLAYERS; playerId++)
     {
-        g_PlayerFactionInvite[playerId] = 0;
+        g_PlayerFactionInvite[playerId] = INVALID_FACTION_INDEX;
         g_PlayerFactionInviteBy[playerId] = INVALID_PLAYER_ID;
 
         g_PlayerIsTied[playerId] = false;
@@ -79,13 +132,13 @@ stock FACTION:ResetFactionData()
     return 1;
 }
 
-stock bool:FACTION:IsValidFaction(factionId)
+stock bool:FACTION:IsValidFaction(factionIndex)
 {
-    if(factionId < 1 || factionId > MAX_FACTIONS)
+    if(factionIndex < 0 || factionIndex >= MAX_FACTIONS)
     {
         return false;
     }
-    return bool:GetFactionData(factionId, FACTION_EXISTS);
+    return bool:GetFactionData(factionIndex, FACTION_EXISTS);
 }
 
 stock bool:FACTION:IsPlayerInFaction(playerid)
@@ -93,9 +146,9 @@ stock bool:FACTION:IsPlayerInFaction(playerid)
     return bool:FACTION:IsValidFaction(GetPlayerData(playerid, PLAYER_FACTION_ID));
 }
 
-stock bool:FACTION:IsValidRank(factionId, rankNumber)
+stock bool:FACTION:IsValidRank(factionIndex, rankNumber)
 {
-    if(!FACTION:IsValidFaction(factionId))
+    if(!FACTION:IsValidFaction(factionIndex))
     {
         return false;
     }
@@ -105,16 +158,16 @@ stock bool:FACTION:IsValidRank(factionId, rankNumber)
         return false;
     }
 
-    return GetFactionRankData(factionId, rankNumber, FACTION_RANK_NUMBER) == rankNumber;
+    return GetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NUMBER) == rankNumber;
 }
 
-stock bool:FACTION:IsFactionType(factionId, factionType)
+stock bool:FACTION:IsFactionType(factionIndex, factionType)
 {
-    if(!FACTION:IsValidFaction(factionId))
+    if(!FACTION:IsValidFaction(factionIndex))
     {
         return false;
     }
-    return GetFactionData(factionId, FACTION_TYPE) == factionType;
+    return GetFactionData(factionIndex, FACTION_TYPE) == factionType;
 }
 
 stock FACTION:GetDefaultRankPermissions(rankNumber)
@@ -273,9 +326,15 @@ stock FACTION:BuildDateTime(output[], outputSize)
     return 1;
 }
 
-stock FACTION:SaveFactionState(factionId)
+stock FACTION:SaveFactionState(factionIndex)
 {
-    if(!FACTION:IsValidFaction(factionId))
+    if(!FACTION:IsValidFaction(factionIndex))
+    {
+        return 0;
+    }
+
+    new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+    if(factionStaticId <= 0)
     {
         return 0;
     }
@@ -284,17 +343,23 @@ stock FACTION:SaveFactionState(factionId)
     mysql_format(
         mysql, saveQuery, sizeof saveQuery,
         "UPDATE "DB_FACTIONS" SET `balance` = %d, `materials` = %d WHERE `faction_id` = %d LIMIT 1",
-        GetFactionData(factionId, FACTION_BALANCE),
-        GetFactionData(factionId, FACTION_MATERIALS),
-        factionId
+        GetFactionData(factionIndex, FACTION_BALANCE),
+        GetFactionData(factionIndex, FACTION_MATERIALS),
+        factionStaticId
     );
     mysql_tquery(mysql, saveQuery);
     return 1;
 }
 
-stock FACTION:LogAction(factionId, actorId, targetId, const actionName[], const actionDetails[])
+stock FACTION:LogAction(factionIndex, actorId, targetId, const actionName[], const actionDetails[])
 {
-    if(!FACTION:IsValidFaction(factionId))
+    if(!FACTION:IsValidFaction(factionIndex))
+    {
+        return 0;
+    }
+
+    new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+    if(factionStaticId <= 0)
     {
         return 0;
     }
@@ -303,7 +368,7 @@ stock FACTION:LogAction(factionId, actorId, targetId, const actionName[], const 
     mysql_format(
         mysql, logQuery, sizeof logQuery,
         "INSERT INTO "DB_FACTION_LOGS" (`faction_id`, `actor_id`, `target_id`, `action`, `details`) VALUES (%d, %d, %d, '%e', '%e')",
-        factionId,
+        factionStaticId,
         actorId,
         targetId,
         actionName,
@@ -313,7 +378,7 @@ stock FACTION:LogAction(factionId, actorId, targetId, const actionName[], const 
     return 1;
 }
 
-stock FACTION:SendFactionMessage(factionId, colorCode, const messageText[])
+stock FACTION:SendFactionMessage(factionIndex, colorCode, const messageText[])
 {
     for(new targetPlayerId = 0; targetPlayerId < MAX_PLAYERS; targetPlayerId++)
     {
@@ -322,7 +387,7 @@ stock FACTION:SendFactionMessage(factionId, colorCode, const messageText[])
             continue;
         }
 
-        if(GetPlayerData(targetPlayerId, PLAYER_FACTION_ID) != factionId)
+        if(GetPlayerData(targetPlayerId, PLAYER_FACTION_ID) != factionIndex)
         {
             continue;
         }
@@ -354,9 +419,9 @@ stock FACTION:ApplyFactionSkin(playerid)
     return 1;
 }
 
-stock FACTION:SetPlayerFactionData(playerid, factionId, rankNumber, const joinedAt[])
+stock FACTION:SetPlayerFactionData(playerid, factionIndex, rankNumber, const joinedAt[])
 {
-    SetPlayerData(playerid, PLAYER_FACTION_ID, factionId);
+    SetPlayerData(playerid, PLAYER_FACTION_ID, factionIndex);
     SetPlayerData(playerid, PLAYER_FACTION_RANK, rankNumber);
     format(GetPlayerData(playerid, PLAYER_FACTION_JOINED_AT), 20, "%s", joinedAt);
     return 1;
@@ -380,32 +445,38 @@ stock FACTION:RemovePlayerFromFaction(playerid)
         mysql_tquery(mysql, removeQuery);
     }
 
-    FACTION:SetPlayerFactionData(playerid, 0, 0, "");
+    FACTION:SetPlayerFactionData(playerid, INVALID_FACTION_INDEX, 0, "");
     return 1;
 }
 
-stock FACTION:AssignPlayerToFaction(playerid, factionId, rankNumber)
+stock FACTION:AssignPlayerToFaction(playerid, factionIndex, rankNumber)
 {
     if(!IsPlayerConnected(playerid))
     {
         return 0;
     }
 
-    if(!FACTION:IsValidFaction(factionId) || !FACTION:IsValidRank(factionId, rankNumber))
+    if(!FACTION:IsValidFaction(factionIndex) || !FACTION:IsValidRank(factionIndex, rankNumber))
+    {
+        return 0;
+    }
+
+    new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+    if(factionStaticId <= 0)
     {
         return 0;
     }
 
     new dateTimeString[20];
     FACTION:BuildDateTime(dateTimeString, sizeof dateTimeString);
-    FACTION:SetPlayerFactionData(playerid, factionId, rankNumber, dateTimeString);
+    FACTION:SetPlayerFactionData(playerid, factionIndex, rankNumber, dateTimeString);
 
     new memberQuery[256];
     mysql_format(
         mysql, memberQuery, sizeof memberQuery,
         "INSERT INTO "DB_FACTION_MEMBERS" (`player_id`, `faction_id`, `rank_number`, `joined_at`) VALUES (%d, %d, %d, '%e') ON DUPLICATE KEY UPDATE `faction_id` = VALUES(`faction_id`), `rank_number` = VALUES(`rank_number`), `joined_at` = VALUES(`joined_at`)",
         GetPlayerData(playerid, PLAYER_ID),
-        factionId,
+        factionStaticId,
         rankNumber,
         dateTimeString
     );
@@ -415,21 +486,32 @@ stock FACTION:AssignPlayerToFaction(playerid, factionId, rankNumber)
     return 1;
 }
 
-stock FACTION:AppendBlacklistEntry(factionId, playerDbId, const reasonText[])
+stock FACTION:AppendBlacklistEntry(factionIndex, playerDbId, const reasonText[])
 {
+    if(!FACTION:IsValidFaction(factionIndex))
+    {
+        return 0;
+    }
+
+    new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+    if(factionStaticId <= 0)
+    {
+        return 0;
+    }
+
     for(new blacklistIndex = 0; blacklistIndex < MAX_FACTION_BLACKLIST_ENTRIES; blacklistIndex++)
     {
         if(!g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_EXISTS])
         {
             g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_EXISTS] = true;
-            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] = factionId;
+            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] = factionStaticId;
             g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_PLAYER_ID] = playerDbId;
             format(g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_REASON], 64, "%s", reasonText);
             return 1;
         }
 
         if(
-            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] == factionId
+            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] == factionStaticId
             && g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_PLAYER_ID] == playerDbId
         )
         {
@@ -440,8 +522,19 @@ stock FACTION:AppendBlacklistEntry(factionId, playerDbId, const reasonText[])
     return 0;
 }
 
-stock bool:FACTION:IsBlacklisted(factionId, playerDbId)
+stock bool:FACTION:IsBlacklisted(factionIndex, playerDbId)
 {
+    if(!FACTION:IsValidFaction(factionIndex))
+    {
+        return false;
+    }
+
+    new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+    if(factionStaticId <= 0)
+    {
+        return false;
+    }
+
     if(playerDbId <= 0)
     {
         return false;
@@ -455,7 +548,7 @@ stock bool:FACTION:IsBlacklisted(factionId, playerDbId)
         }
 
         if(
-            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] == factionId
+            g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_FACTION_ID] == factionStaticId
             && g_FactionBlacklistData[blacklistIndex][FACTION_BLACKLIST_PLAYER_ID] == playerDbId
         )
         {
@@ -494,19 +587,21 @@ public: FACTION:OnPlayerFactionLoaded(playerid)
         return 1;
     }
 
-    FACTION:SetPlayerFactionData(playerid, 0, 0, "");
+    FACTION:SetPlayerFactionData(playerid, INVALID_FACTION_INDEX, 0, "");
 
     if(!cache_num_rows())
     {
         return 1;
     }
 
-    new factionId;
+    new factionStaticId;
+    new factionIndex;
     new rankNumber;
-    cache_get_value_name_int(0, "faction_id", factionId);
+    cache_get_value_name_int(0, "faction_id", factionStaticId);
     cache_get_value_name_int(0, "rank_number", rankNumber);
 
-    if(!FACTION:IsValidFaction(factionId) || !FACTION:IsValidRank(factionId, rankNumber))
+    factionIndex = FACTION:GetFactionIndexByStaticId(factionStaticId);
+    if(!FACTION:IsValidFaction(factionIndex) || !FACTION:IsValidRank(factionIndex, rankNumber))
     {
         FACTION:RemovePlayerFromFaction(playerid);
         return 1;
@@ -514,7 +609,7 @@ public: FACTION:OnPlayerFactionLoaded(playerid)
 
     new joinedAt[20];
     cache_get_value_name(0, "joined_at", joinedAt, sizeof joinedAt);
-    FACTION:SetPlayerFactionData(playerid, factionId, rankNumber, joinedAt);
+    FACTION:SetPlayerFactionData(playerid, factionIndex, rankNumber, joinedAt);
     SetPlayerData(playerid, PLAYER_FACTION_LOADED, true);
     FACTION:ApplyFactionSkin(playerid);
     return 1;
@@ -623,19 +718,18 @@ public: FACTION:OnLoadFactions()
 {
     for(new rowIndex = 0; rowIndex < cache_num_rows(); rowIndex++)
     {
-        new factionId;
-        cache_get_value_name_int(rowIndex, "faction_id", factionId);
-        if(factionId < 1 || factionId > MAX_FACTIONS)
+        if(rowIndex >= MAX_FACTIONS)
         {
             continue;
         }
 
-        SetFactionData(factionId, FACTION_EXISTS, true);
-        cache_get_value_name_int(rowIndex, "sql_id", g_FactionData[factionId][FACTION_SQL_ID]);
-        cache_get_value_name_int(rowIndex, "type", g_FactionData[factionId][FACTION_TYPE]);
-        cache_get_value_name(rowIndex, "name", GetFactionData(factionId, FACTION_NAME), MAX_FACTION_NAME);
-        cache_get_value_name_int(rowIndex, "balance", g_FactionData[factionId][FACTION_BALANCE]);
-        cache_get_value_name_int(rowIndex, "materials", g_FactionData[factionId][FACTION_MATERIALS]);
+        cache_get_value_name_int(rowIndex, "sql_id", g_FactionData[rowIndex][FACTION_SQL_ID]);
+        cache_get_value_name_int(rowIndex, "faction_id", g_FactionData[rowIndex][FACTION_STATIC_ID]);
+        cache_get_value_name_int(rowIndex, "type", g_FactionData[rowIndex][FACTION_TYPE]);
+        cache_get_value_name(rowIndex, "name", GetFactionData(rowIndex, FACTION_NAME), MAX_FACTION_NAME);
+        cache_get_value_name_int(rowIndex, "balance", g_FactionData[rowIndex][FACTION_BALANCE]);
+        cache_get_value_name_int(rowIndex, "materials", g_FactionData[rowIndex][FACTION_MATERIALS]);
+        SetFactionData(rowIndex, FACTION_EXISTS, true);
     }
 
     new ranksQuery[128];
@@ -654,9 +748,15 @@ stock FACTION:BuildDefaultRanksSeed()
     format(rankSeedQuery, sizeof rankSeedQuery, "");
 
     new bool:hasRows = false;
-    for(new factionId = 1; factionId <= MAX_FACTIONS; factionId++)
+    for(new factionIndex = 0; factionIndex < MAX_FACTIONS; factionIndex++)
     {
-        if(!FACTION:IsValidFaction(factionId))
+        if(!FACTION:IsValidFaction(factionIndex))
+        {
+            continue;
+        }
+
+        new factionStaticId = FACTION:GetFactionStaticId(factionIndex);
+        if(factionStaticId <= 0)
         {
             continue;
         }
@@ -671,7 +771,7 @@ stock FACTION:BuildDefaultRanksSeed()
                 mysql, rowChunk, sizeof rowChunk,
                 "%s(%d, %d, '%e', %d, %d)",
                 hasRows ? "," : "",
-                factionId,
+                factionStaticId,
                 rankNumber,
                 rankName,
                 FACTION:GetDefaultRankPermissions(rankNumber),
@@ -704,12 +804,14 @@ public: FACTION:OnLoadRanks()
 {
     for(new rowIndex = 0; rowIndex < cache_num_rows(); rowIndex++)
     {
-        new factionId;
+        new factionStaticId;
+        new factionIndex;
         new rankNumber;
-        cache_get_value_name_int(rowIndex, "faction_id", factionId);
+        cache_get_value_name_int(rowIndex, "faction_id", factionStaticId);
         cache_get_value_name_int(rowIndex, "rank_number", rankNumber);
 
-        if(factionId < 1 || factionId > MAX_FACTIONS)
+        factionIndex = FACTION:GetFactionIndexByStaticId(factionStaticId);
+        if(!FACTION:IsValidFaction(factionIndex))
         {
             continue;
         }
@@ -718,10 +820,10 @@ public: FACTION:OnLoadRanks()
             continue;
         }
 
-        SetFactionRankData(factionId, rankNumber, FACTION_RANK_NUMBER, rankNumber);
-        cache_get_value_name(rowIndex, "name", GetFactionRankData(factionId, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME);
-        cache_get_value_name_int(rowIndex, "permissions", g_FactionRankData[factionId][rankNumber][FACTION_RANK_PERMISSIONS]);
-        cache_get_value_name_int(rowIndex, "skin", g_FactionRankData[factionId][rankNumber][FACTION_RANK_SKIN]);
+        SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NUMBER, rankNumber);
+        cache_get_value_name(rowIndex, "name", GetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME);
+        cache_get_value_name_int(rowIndex, "permissions", g_FactionRankData[factionIndex][rankNumber][FACTION_RANK_PERMISSIONS]);
+        cache_get_value_name_int(rowIndex, "skin", g_FactionRankData[factionIndex][rankNumber][FACTION_RANK_SKIN]);
     }
 
     mysql_tquery(
@@ -736,20 +838,22 @@ public: FACTION:OnLoadBlacklist()
 {
     for(new rowIndex = 0; rowIndex < cache_num_rows(); rowIndex++)
     {
-        new factionId;
+        new factionStaticId;
+        new factionIndex;
         new playerDbId;
         new reasonText[64];
 
-        cache_get_value_name_int(rowIndex, "faction_id", factionId);
+        cache_get_value_name_int(rowIndex, "faction_id", factionStaticId);
         cache_get_value_name_int(rowIndex, "player_id", playerDbId);
         cache_get_value_name(rowIndex, "reason", reasonText, sizeof reasonText);
 
-        if(!FACTION:IsValidFaction(factionId))
+        factionIndex = FACTION:GetFactionIndexByStaticId(factionStaticId);
+        if(!FACTION:IsValidFaction(factionIndex))
         {
             continue;
         }
 
-        FACTION:AppendBlacklistEntry(factionId, playerDbId, reasonText);
+        FACTION:AppendBlacklistEntry(factionIndex, playerDbId, reasonText);
     }
 
     printf("[Factions] Загружено фракций: %d", cache_num_rows());
@@ -965,65 +1069,65 @@ CMD:finvite(playerid, params[])
         return SendClientMessage(playerid, -1, "Игрок уже состоит во фракции.");
     }
 
-    new factionId = GetPlayerData(playerid, PLAYER_FACTION_ID);
-    if(FACTION:IsBlacklisted(factionId, GetPlayerData(targetPlayerId, PLAYER_ID)))
+    new factionIndex = GetPlayerData(playerid, PLAYER_FACTION_ID);
+    if(FACTION:IsBlacklisted(factionIndex, GetPlayerData(targetPlayerId, PLAYER_ID)))
     {
         return SendClientMessage(playerid, -1, "Игрок находится в blacklist этой фракции.");
     }
 
-    g_PlayerFactionInvite[targetPlayerId] = factionId;
+    g_PlayerFactionInvite[targetPlayerId] = factionIndex;
     g_PlayerFactionInviteBy[targetPlayerId] = playerid;
 
     SendFormattedMessage(playerid, -1, "Приглашение отправлено игроку %s.", GetPlayerData(targetPlayerId, PLAYER_NAME));
     SendFormattedMessage(
         targetPlayerId, -1,
         "Вы получили приглашение во фракцию %s. Используйте /faccept.",
-        GetFactionData(factionId, FACTION_NAME)
+        GetFactionData(factionIndex, FACTION_NAME)
     );
     return 1;
 }
 
 CMD:faccept(playerid, params[])
 {
-    if(g_PlayerFactionInvite[playerid] <= 0)
+    if(g_PlayerFactionInvite[playerid] == INVALID_FACTION_INDEX)
     {
         return SendClientMessage(playerid, -1, "У вас нет активных приглашений.");
     }
 
     if(FACTION:IsPlayerInFaction(playerid))
     {
-        g_PlayerFactionInvite[playerid] = 0;
+        g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
         g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
         return SendClientMessage(playerid, -1, "Вы уже состоите во фракции.");
     }
 
-    new factionId = g_PlayerFactionInvite[playerid];
-    if(!FACTION:IsValidFaction(factionId))
+    new factionIndex = g_PlayerFactionInvite[playerid];
+    if(!FACTION:IsValidFaction(factionIndex))
     {
-        g_PlayerFactionInvite[playerid] = 0;
+        g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
         g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
         return SendClientMessage(playerid, -1, "Фракция приглашения недоступна.");
     }
 
-    if(FACTION:IsBlacklisted(factionId, GetPlayerData(playerid, PLAYER_ID)))
+    if(FACTION:IsBlacklisted(factionIndex, GetPlayerData(playerid, PLAYER_ID)))
     {
-        g_PlayerFactionInvite[playerid] = 0;
+        g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
         g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
         return SendClientMessage(playerid, -1, "Вы в blacklist этой фракции.");
     }
 
-    FACTION:AssignPlayerToFaction(playerid, factionId, 1);
+    FACTION:AssignPlayerToFaction(playerid, factionIndex, 1);
     FACTION:LogAction(
-        factionId,
+        factionIndex,
         GetPlayerData(playerid, PLAYER_ID),
         GetPlayerData(playerid, PLAYER_ID),
         "join",
         "Игрок принял приглашение"
     );
 
-    SendFormattedMessage(playerid, -1, "Вы вступили во фракцию %s.", GetFactionData(factionId, FACTION_NAME));
+    SendFormattedMessage(playerid, -1, "Вы вступили во фракцию %s.", GetFactionData(factionIndex, FACTION_NAME));
 
-    g_PlayerFactionInvite[playerid] = 0;
+    g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
     g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
     return 1;
 }
@@ -2327,12 +2431,12 @@ CMD:fcreate(playerid, params[])
         return SendClientMessage(playerid, -1, "Использование: /fcreate [faction_id] [type 1-4] [name]");
     }
 
-    if(factionId < 1 || factionId > MAX_FACTIONS)
+    if(factionId <= 0)
     {
         return SendClientMessage(playerid, -1, "faction_id должен быть в диапазоне 1-128.");
     }
 
-    if(FACTION:IsValidFaction(factionId))
+    if(FACTION:GetFactionIndexByStaticId(factionId) != INVALID_FACTION_INDEX)
     {
         return SendClientMessage(playerid, -1, "Фракция с таким faction_id уже существует.");
     }
@@ -2359,19 +2463,27 @@ public: FACTION:OnCreateFactionDone(playerid, factionId, factionType, factionNam
         return 1;
     }
 
-    SetFactionData(factionId, FACTION_EXISTS, true);
-    SetFactionData(factionId, FACTION_SQL_ID, cache_insert_id());
-    SetFactionData(factionId, FACTION_TYPE, factionType);
-    format(GetFactionData(factionId, FACTION_NAME), MAX_FACTION_NAME, "%s", factionName);
-    SetFactionData(factionId, FACTION_BALANCE, 0);
-    SetFactionData(factionId, FACTION_MATERIALS, 0);
+    new factionIndex = FACTION:GetFreeFactionIndex();
+    if(factionIndex == INVALID_FACTION_INDEX)
+    {
+        SendClientMessage(playerid, -1, "Нет свободного слота индекса фракции.");
+        return 1;
+    }
+
+    SetFactionData(factionIndex, FACTION_EXISTS, true);
+    SetFactionData(factionIndex, FACTION_SQL_ID, cache_insert_id());
+    SetFactionData(factionIndex, FACTION_STATIC_ID, factionId);
+    SetFactionData(factionIndex, FACTION_TYPE, factionType);
+    format(GetFactionData(factionIndex, FACTION_NAME), MAX_FACTION_NAME, "%s", factionName);
+    SetFactionData(factionIndex, FACTION_BALANCE, 0);
+    SetFactionData(factionIndex, FACTION_MATERIALS, 0);
 
     for(new rankNumber = 1; rankNumber <= 5; rankNumber++)
     {
-        SetFactionRankData(factionId, rankNumber, FACTION_RANK_NUMBER, rankNumber);
-        format(GetFactionRankData(factionId, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME, "Rank %d", rankNumber);
-        SetFactionRankData(factionId, rankNumber, FACTION_RANK_PERMISSIONS, FACTION:GetDefaultRankPermissions(rankNumber));
-        SetFactionRankData(factionId, rankNumber, FACTION_RANK_SKIN, 0);
+        SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NUMBER, rankNumber);
+        format(GetFactionRankData(factionIndex, rankNumber, FACTION_RANK_NAME), MAX_FACTION_RANK_NAME, "Rank %d", rankNumber);
+        SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_PERMISSIONS, FACTION:GetDefaultRankPermissions(rankNumber));
+        SetFactionRankData(factionIndex, rankNumber, FACTION_RANK_SKIN, 0);
 
         new rankInsertQuery[224];
         mysql_format(
@@ -2382,7 +2494,7 @@ public: FACTION:OnCreateFactionDone(playerid, factionId, factionType, factionNam
         mysql_tquery(mysql, rankInsertQuery);
     }
 
-    SendFormattedMessage(playerid, -1, "Фракция %s создана (ID: %d).", factionName, factionId);
+    SendFormattedMessage(playerid, -1, "Фракция %s создана (ID: %d, index: %d).", factionName, factionId, factionIndex);
     return 1;
 }
 
@@ -2395,6 +2507,7 @@ CMD:fsetleader(playerid, params[])
 
     new targetPlayerId;
     new factionId;
+    new factionIndex;
     if(sscanf(params, "ud", targetPlayerId, factionId))
     {
         return SendClientMessage(playerid, -1, "Использование: /fsetleader [playerid] [factionId]");
@@ -2405,23 +2518,24 @@ CMD:fsetleader(playerid, params[])
         return SendClientMessage(playerid, -1, "Игрок не найден.");
     }
 
-    if(!FACTION:IsValidFaction(factionId))
+    factionIndex = FACTION:GetFactionIndexByStaticId(factionId);
+    if(!FACTION:IsValidFaction(factionIndex))
     {
         return SendClientMessage(playerid, -1, "Фракция не найдена.");
     }
 
-    if(!FACTION:IsValidRank(factionId, 5))
+    if(!FACTION:IsValidRank(factionIndex, 5))
     {
         return SendClientMessage(playerid, -1, "Во фракции отсутствует ранг лидера.");
     }
 
-    FACTION:AssignPlayerToFaction(targetPlayerId, factionId, 5);
+    FACTION:AssignPlayerToFaction(targetPlayerId, factionIndex, 5);
     SendFormattedMessage(
         playerid,
         -1,
         "Игрок %s назначен лидером фракции %s.",
         GetPlayerData(targetPlayerId, PLAYER_NAME),
-        GetFactionData(factionId, FACTION_NAME)
+        GetFactionData(factionIndex, FACTION_NAME)
     );
     SendClientMessage(targetPlayerId, -1, "Вы назначены лидером фракции.");
     return 1;
@@ -2429,7 +2543,7 @@ CMD:fsetleader(playerid, params[])
 
 public OnPlayerConnect(playerid)
 {
-    g_PlayerFactionInvite[playerid] = 0;
+    g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
     g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
     g_PlayerEscortTarget[playerid] = INVALID_PLAYER_ID;
     g_PlayerEscortBy[playerid] = INVALID_PLAYER_ID;
@@ -2475,7 +2589,7 @@ public OnPlayerDisconnect(playerid, reason)
         TogglePlayerControllable(playerid, true);
     }
 
-    g_PlayerFactionInvite[playerid] = 0;
+    g_PlayerFactionInvite[playerid] = INVALID_FACTION_INDEX;
     g_PlayerFactionInviteBy[playerid] = INVALID_PLAYER_ID;
 
     #if defined Faction_OnPlayerDisconnect

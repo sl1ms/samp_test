@@ -8,6 +8,7 @@
 #define MAX_FACTION_LOG_ACTION               (32)
 #define MAX_FACTION_LOG_DETAILS              (128)
 #define MAX_FACTION_BLACKLIST_ENTRIES        (2048)
+#define INVALID_FACTION_INDEX                (-1)
 
 #define DB_FACTIONS                          "`factions`"
 #define DB_FACTION_RANKS                     "`faction_ranks`"
@@ -44,6 +45,7 @@ enum E_FACTION_DATA
 {
     bool:FACTION_EXISTS,
     FACTION_SQL_ID,
+    FACTION_STATIC_ID,
     FACTION_TYPE,
     FACTION_NAME[MAX_FACTION_NAME],
     FACTION_BALANCE,
