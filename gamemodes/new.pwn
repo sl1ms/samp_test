@@ -5,6 +5,7 @@
 #include <Pawn.CMD>
 #include <mdialog>
 #include <streamer>
+#include <YAPJ>
 
 #include  "../src/core/load_modules.pwn"
 

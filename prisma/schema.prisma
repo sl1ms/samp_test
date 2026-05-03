@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum InventoryOwnerType {
+  PLAYER
+  VEHICLE
+  HOUSE
+  FRACTION
+  BUILDING
+}
+
+enum InventoryType {
+  PLAYER_MAIN
+  VEHICLE_TRUNK
+  HOUSE_STORAGE
+  FRACTION_STORAGE
+  BUILDING_STORAGE
+}
+
+enum InventoryActionType {
+  ADD
+  REMOVE
+  USE
+  MOVE
+  SPLIT
+  MERGE
+  DROP
+  TRANSFER
+  ADMIN_GIVE
+  ADMIN_REMOVE
+}
+
+model Account {
+  id   Int    @id @default(autoincrement()) @db.UnsignedInt
+  name String @unique(map: "name") @db.VarChar(24)
+
+  @@map("accounts")
+}
+
+model Inventory {
+  id            Int                @id @default(autoincrement()) @db.UnsignedInt
+  ownerId       Int                @map("owner_id") @db.UnsignedInt
+  ownerType     InventoryOwnerType @map("owner_type")
+  inventoryType InventoryType      @map("inventory_type")
+
+  // Денормализация для высоконагруженного чтения.
+  slotLimit     Int      @map("slot_limit") @default(64) @db.UnsignedSmallInt
+  usedSlots     Int      @map("used_slots") @default(0) @db.UnsignedSmallInt
+  currentWeight Decimal  @map("current_weight") @default(0) @db.Decimal(12, 3)
+  maxWeight     Decimal  @map("max_weight") @default(120) @db.Decimal(12, 3)
+  revision      Int      @default(1) @db.UnsignedInt
+
+  createdAt DateTime @map("created_at") @default(now())
+  updatedAt DateTime @map("updated_at") @updatedAt
+
+  items      ItemInstance[]
+  sourceLogs InventoryLog[] @relation("SourceInventoryLogs")
+  targetLogs InventoryLog[] @relation("TargetInventoryLogs")
+
+  @@unique([ownerType, ownerId, inventoryType], map: "uq_inventory_owner_type")
+  @@index([ownerType, ownerId], map: "idx_inventory_owner")
+  @@index([inventoryType], map: "idx_inventory_type")
+  @@map("inventories")
+}
+
+model ItemTemplate {
+  id          Int    @id @default(autoincrement()) @db.UnsignedInt
+  code        String @unique(map: "uq_item_template_code") @db.VarChar(64)
+  name        String @db.VarChar(64)
+  description String @db.VarChar(256)
+  icon        String @db.VarChar(128)
+
+  category Int  @default(0) @db.UnsignedTinyInt
+  rarity   Int  @default(0) @db.UnsignedTinyInt
+
+  isStackable     Boolean @map("is_stackable") @default(false)
+  maxStack        Int     @map("max_stack") @default(1) @db.UnsignedSmallInt
+  baseWeight      Decimal @map("base_weight") @default(0) @db.Decimal(10, 3)
+  canDrop         Boolean @map("can_drop") @default(true)
+  canTransfer     Boolean @map("can_transfer") @default(true)
+  canUse          Boolean @map("can_use") @default(false)
+  canSell         Boolean @map("can_sell") @default(false)
+  canStore        Boolean @map("can_store") @default(true)
+  canQuickSlot    Boolean @map("can_quick_slot") @default(false)
+  useTimeMs       Int     @map("use_time_ms") @default(0) @db.UnsignedInt
+  useAnimation    String? @map("use_animation") @db.VarChar(64)
+  useParamsJson   Json?   @map("use_params_json")
+  requirementJson Json?   @map("requirement_json")
+
+  createdAt DateTime @map("created_at") @default(now())
+  updatedAt DateTime @map("updated_at") @updatedAt
+
+  itemInstances ItemInstance[]
+  inventoryLogs InventoryLog[]
+
+  @@index([category], map: "idx_item_template_category")
+  @@index([rarity], map: "idx_item_template_rarity")
+  @@map("item_templates")
+}
+
+model ItemInstance {
+  id             Int     @id @default(autoincrement()) @db.UnsignedInt
+  inventoryId    Int     @map("inventory_id") @db.UnsignedInt
+  itemTemplateId Int     @map("item_template_id") @db.UnsignedInt
+  slotIndex      Int     @map("slot_index") @db.UnsignedSmallInt
+
+  quantity      Int      @default(1) @db.UnsignedInt
+  durability    Decimal? @db.Decimal(7, 3)
+  charge        Decimal? @db.Decimal(7, 3)
+  remainingUses Int?     @map("remaining_uses") @db.UnsignedInt
+  expiresAt     DateTime? @map("expires_at")
+  boundPlayerId Int?     @map("bound_player_id") @db.UnsignedInt
+  questTag      String?  @map("quest_tag") @db.VarChar(64)
+  stateJson     Json?    @map("state_json")
+  stateHash     String?  @map("state_hash") @db.Char(64)
+  flagsState    Int      @map("flags_state") @default(0) @db.UnsignedInt
+  version       Int      @default(1) @db.UnsignedInt
+
+  createdAt DateTime  @map("created_at") @default(now())
+  updatedAt DateTime  @map("updated_at") @updatedAt
+  deletedAt DateTime? @map("deleted_at")
+
+  inventory Inventory   @relation(fields: [inventoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  template  ItemTemplate @relation(fields: [itemTemplateId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([inventoryId, slotIndex], map: "uq_inventory_slot")
+  @@index([inventoryId, itemTemplateId], map: "idx_inventory_template")
+  @@index([deletedAt], map: "idx_item_deleted_at")
+  @@index([stateHash], map: "idx_item_state_hash")
+  @@map("inventory_items")
+}
+
+model InventoryQuickSlot {
+  id             Int    @id @default(autoincrement()) @db.UnsignedInt
+  playerId       Int    @map("player_id") @db.UnsignedInt
+  quickSlotIndex Int    @map("quick_slot_index") @db.UnsignedTinyInt
+  itemInstanceId Int?   @map("item_instance_id") @db.UnsignedInt
+  version        Int    @default(1) @db.UnsignedInt
+
+  createdAt DateTime @map("created_at") @default(now())
+  updatedAt DateTime @map("updated_at") @updatedAt
+
+  @@unique([playerId, quickSlotIndex], map: "uq_player_quick_slot")
+  @@index([itemInstanceId], map: "idx_quick_slot_item")
+  @@map("inventory_quick_slots")
+}
+
+model InventoryLog {
+  id Int @id @default(autoincrement()) @db.UnsignedInt
+
+  playerId          Int               @map("player_id") @db.UnsignedInt
+  actionType        InventoryActionType @map("action_type")
+  sourceInventoryId Int?              @map("source_inventory_id") @db.UnsignedInt
+  targetInventoryId Int?              @map("target_inventory_id") @db.UnsignedInt
+
+  itemInstanceId Int?    @map("item_instance_id") @db.UnsignedInt
+  itemTemplateId Int?    @map("item_template_id") @db.UnsignedInt
+  quantity       Int     @default(0) @db.Int
+  beforeState    Json?   @map("before_state")
+  afterState     Json?   @map("after_state")
+
+  createdAt DateTime @map("created_at") @default(now())
+
+  sourceInventory Inventory?  @relation("SourceInventoryLogs", fields: [sourceInventoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  targetInventory Inventory?  @relation("TargetInventoryLogs", fields: [targetInventoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  template        ItemTemplate? @relation(fields: [itemTemplateId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([playerId, createdAt], map: "idx_inventory_log_player_time")
+  @@index([itemInstanceId], map: "idx_inventory_log_item_instance")
+  @@index([actionType, createdAt], map: "idx_inventory_log_action_time")
+  @@map("inventory_logs")
+}

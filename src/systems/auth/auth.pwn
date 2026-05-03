@@ -156,6 +156,8 @@ stock Auth:LoadPlayerDataDone(playerid)
 
     SetPlayerData(playerid, PLAYER_AUTHORIZED, true);
 
+    InventoryEnsureMainInventory(playerid);
+
     TogglePlayerSpectating(playerid, 0);
 
     SetSpawnInfo(playerid, 1, 0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0);
