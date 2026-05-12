@@ -1,0 +1,312 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum E_DONATE_CATEGORY_TYPE {
+  OFFERS
+  STARTER_PACK
+  CASES
+  TRANSPORT
+  VIP
+  SERVICES
+}
+
+enum E_DONATE_PRODUCT_TYPE {
+  OFFER
+  STARTER_PACK
+  CASE
+  TRANSPORT
+  VIP
+  SERVICE
+}
+
+enum E_DONATE_REWARD_TYPE {
+  BALANCE
+  CASE
+  TRANSPORT
+  VIP
+  SERVICE
+}
+
+enum E_DONATE_SERVICE_TYPE {
+  RENAME
+  WARN_RESET
+  ACCESSORY_SLOT
+  SKIN_CHANGE
+  CLAN_RENAME
+}
+
+enum E_DONATE_PURCHASE_STATUS {
+  PENDING
+  PAID
+  DELIVERED
+  CANCELLED
+  FAILED
+}
+
+enum E_DONATE_TRANSACTION_TYPE {
+  TOP_UP
+  PURCHASE
+  REFUND
+  BONUS
+  ADJUSTMENT
+}
+
+enum E_VIP_LEVEL {
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+model Account {
+  id             Int                       @id @default(autoincrement())
+  name           String                    @unique(map: "uq_accounts_name") @db.VarChar(24)
+  password       String                    @db.VarChar(64)
+  createdAt      DateTime                  @default(now()) @map("created_at")
+  updatedAt      DateTime                  @updatedAt @map("updated_at")
+  donateBalance  DonateBalance?
+  purchases      DonatePurchase[]
+  ownedVehicles  DonateOwnedTransport[]
+  vipSubscriptions DonateVipSubscription[]
+
+  @@map("accounts")
+}
+
+model DonateBalance {
+  id            Int                        @id @default(autoincrement())
+  accountId     Int                        @unique(map: "uq_donate_balance_account_id") @map("account_id")
+  balance       Int                        @default(0)
+  totalSpent    Int                        @default(0) @map("total_spent")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+  account       Account                    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transactions  DonateBalanceTransaction[]
+
+  @@index([balance], map: "idx_donate_balance_balance")
+  @@map("donate_balance")
+}
+
+model DonateCategory {
+  id          Int                    @id @default(autoincrement())
+  type        E_DONATE_CATEGORY_TYPE @unique(map: "uq_donate_category_type")
+  title       String                 @db.VarChar(32)
+  sortOrder   Int                    @default(0) @map("sort_order")
+  isActive    Boolean                @default(true) @map("is_active")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+  products    DonateProduct[]
+
+  @@index([isActive, sortOrder], map: "idx_donate_category_active_sort")
+  @@map("donate_category")
+}
+
+model DonateProduct {
+  id             Int                   @id @default(autoincrement())
+  categoryId     Int                   @map("category_id")
+  code           String                @unique(map: "uq_donate_product_code") @db.VarChar(64)
+  productType    E_DONATE_PRODUCT_TYPE @map("product_type")
+  title          String                @db.VarChar(64)
+  description    String                @db.VarChar(255)
+  price          Int
+  oldPrice       Int?                  @map("old_price")
+  badgeText      String?               @map("badge_text") @db.VarChar(24)
+  imageUrl       String?               @map("image_url") @db.VarChar(255)
+  stock          Int?
+  isActive       Boolean               @default(true) @map("is_active")
+  sortOrder      Int                   @default(0) @map("sort_order")
+  metadata       Json?
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+  category       DonateCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  offer          DonateOffer?
+  starterPack    DonateStarterPack?
+  donateCase     DonateCase?
+  transport      DonateTransport?
+  vipPlan        DonateVipPlan?
+  service        DonateService?
+  purchaseItems  DonatePurchaseItem[]
+
+  @@index([categoryId, isActive, sortOrder], map: "idx_donate_product_category_active_sort")
+  @@map("donate_product")
+}
+
+model DonateOffer {
+  id          Int           @id @default(autoincrement())
+  productId   Int           @unique(map: "uq_donate_offer_product_id") @map("product_id")
+  startsAt    DateTime?     @map("starts_at")
+  endsAt      DateTime?     @map("ends_at")
+  accentText  String?       @map("accent_text") @db.VarChar(64)
+  product     DonateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([startsAt, endsAt], map: "idx_donate_offer_dates")
+  @@map("donate_offer")
+}
+
+model DonateStarterPack {
+  id             Int           @id @default(autoincrement())
+  productId      Int           @unique(map: "uq_donate_starter_pack_product_id") @map("product_id")
+  bonusBalance   Int           @default(0) @map("bonus_balance")
+  bonusCaseCount Int           @default(0) @map("bonus_case_count")
+  vipLevel       E_VIP_LEVEL?  @map("vip_level")
+  vipDays        Int?          @map("vip_days")
+  items          Json
+  product        DonateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("donate_starter_pack")
+}
+
+model DonateCase {
+  id               Int                @id @default(autoincrement())
+  productId        Int                @unique(map: "uq_donate_case_product_id") @map("product_id")
+  animationKey     String?            @map("animation_key") @db.VarChar(32)
+  guaranteedReward String?            @map("guaranteed_reward") @db.VarChar(64)
+  product          DonateProduct      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rewards          DonateCaseReward[]
+
+  @@map("donate_case")
+}
+
+model DonateCaseReward {
+  id             Int                    @id @default(autoincrement())
+  donateCaseId   Int                    @map("donate_case_id")
+  rewardType     E_DONATE_REWARD_TYPE   @map("reward_type")
+  title          String                 @db.VarChar(64)
+  chance         Int
+  balanceAmount  Int?                   @map("balance_amount")
+  vehicleModelId Int?                   @map("vehicle_model_id")
+  vipLevel       E_VIP_LEVEL?           @map("vip_level")
+  vipDays        Int?                   @map("vip_days")
+  serviceType    E_DONATE_SERVICE_TYPE? @map("service_type")
+  serviceValue   Int?                   @map("service_value")
+  metadata       Json?
+  donateCase     DonateCase             @relation(fields: [donateCaseId], references: [id], onDelete: Cascade)
+
+  @@index([donateCaseId, chance], map: "idx_donate_case_reward_case_chance")
+  @@map("donate_case_reward")
+}
+
+model DonateTransport {
+  id             Int           @id @default(autoincrement())
+  productId      Int           @unique(map: "uq_donate_transport_product_id") @map("product_id")
+  vehicleModelId Int           @map("vehicle_model_id")
+  vehicleName    String        @map("vehicle_name") @db.VarChar(48)
+  color1         Int?
+  color2         Int?
+  rentalDays     Int?          @map("rental_days")
+  uniquePlate    Boolean       @default(false) @map("unique_plate")
+  product        DonateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ownedVehicles  DonateOwnedTransport[]
+
+  @@index([vehicleModelId], map: "idx_donate_transport_vehicle_model_id")
+  @@map("donate_transport")
+}
+
+model DonateVipPlan {
+  id               Int            @id @default(autoincrement())
+  productId        Int            @unique(map: "uq_donate_vip_plan_product_id") @map("product_id")
+  vipLevel         E_VIP_LEVEL    @map("vip_level")
+  durationDays     Int            @map("duration_days")
+  dailyBonus       Int            @default(0) @map("daily_bonus")
+  salaryMultiplier Decimal?       @map("salary_multiplier") @db.Decimal(5, 2)
+  product          DonateProduct  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  subscriptions    DonateVipSubscription[]
+
+  @@index([vipLevel], map: "idx_donate_vip_plan_level")
+  @@map("donate_vip_plan")
+}
+
+model DonateService {
+  id              Int                    @id @default(autoincrement())
+  productId       Int                    @unique(map: "uq_donate_service_product_id") @map("product_id")
+  serviceType     E_DONATE_SERVICE_TYPE  @map("service_type")
+  serviceValue    Int?                   @map("service_value")
+  cooldownHours   Int?                   @map("cooldown_hours")
+  descriptionShort String?               @map("description_short") @db.VarChar(128)
+  product         DonateProduct          @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([serviceType], map: "idx_donate_service_type")
+  @@map("donate_service")
+}
+
+model DonatePurchase {
+  id              Int                       @id @default(autoincrement())
+  accountId       Int                       @map("account_id")
+  status          E_DONATE_PURCHASE_STATUS  @default(PENDING)
+  totalPrice      Int                       @map("total_price")
+  externalOrderId String?                   @map("external_order_id") @db.VarChar(64)
+  gatewayPayload  Json?                     @map("gateway_payload")
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  paidAt          DateTime?                 @map("paid_at")
+  deliveredAt     DateTime?                 @map("delivered_at")
+  account         Account                   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  items           DonatePurchaseItem[]
+  transactions    DonateBalanceTransaction[]
+
+  @@index([accountId, status, createdAt], map: "idx_donate_purchase_account_status_created")
+  @@map("donate_purchase")
+}
+
+model DonatePurchaseItem {
+  id         Int           @id @default(autoincrement())
+  purchaseId Int           @map("purchase_id")
+  productId  Int           @map("product_id")
+  quantity   Int           @default(1)
+  unitPrice  Int           @map("unit_price")
+  snapshot   Json?
+  purchase   DonatePurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product    DonateProduct  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId, productId], map: "idx_donate_purchase_item_purchase_product")
+  @@map("donate_purchase_item")
+}
+
+model DonateBalanceTransaction {
+  id              Int                        @id @default(autoincrement())
+  balanceId       Int                        @map("balance_id")
+  purchaseId      Int?                       @map("purchase_id")
+  transactionType E_DONATE_TRANSACTION_TYPE  @map("transaction_type")
+  amount          Int
+  balanceAfter    Int                        @map("balance_after")
+  comment         String?                    @db.VarChar(128)
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  balance         DonateBalance              @relation(fields: [balanceId], references: [id], onDelete: Cascade)
+  purchase        DonatePurchase?            @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+
+  @@index([balanceId, createdAt], map: "idx_donate_balance_transaction_balance_created")
+  @@map("donate_balance_transaction")
+}
+
+model DonateOwnedTransport {
+  id              Int             @id @default(autoincrement())
+  accountId       Int             @map("account_id")
+  donateTransportId Int           @map("donate_transport_id")
+  purchaseId      Int?            @map("purchase_id")
+  plateText       String?         @map("plate_text") @db.VarChar(16)
+  expiresAt       DateTime?       @map("expires_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  donateTransport DonateTransport @relation(fields: [donateTransportId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, expiresAt], map: "idx_donate_owned_transport_account_expire")
+  @@map("donate_owned_transport")
+}
+
+model DonateVipSubscription {
+  id            Int          @id @default(autoincrement())
+  accountId     Int          @map("account_id")
+  donateVipPlanId Int        @map("donate_vip_plan_id")
+  purchaseId    Int?         @map("purchase_id")
+  startsAt      DateTime     @default(now()) @map("starts_at")
+  endsAt        DateTime     @map("ends_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  account       Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  donateVipPlan DonateVipPlan @relation(fields: [donateVipPlanId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, endsAt], map: "idx_donate_vip_subscription_account_end")
+  @@map("donate_vip_subscription")
+}

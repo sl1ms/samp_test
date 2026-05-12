@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donate Shop</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <div class="shop-shell">
+        <aside class="shop-hero">
+            <div class="hero-badge" id="bridgeModeBadge">PREVIEW</div>
+            <h1>Донат-магазин</h1>
+            <p class="hero-text">CEF-интерфейс для YAPJ с вкладками, карточками товаров и покупкой через события клиента.</p>
+
+            <div class="hero-stats">
+                <div class="hero-stat-card">
+                    <span class="hero-stat-label">Игрок</span>
+                    <strong id="playerNameValue">PreviewPlayer</strong>
+                </div>
+                <div class="hero-stat-card">
+                    <span class="hero-stat-label">Баланс</span>
+                    <strong id="balanceValue">2500 DC</strong>
+                </div>
+            </div>
+
+            <div class="hero-points">
+                <span>Акции и пакеты</span>
+                <span>Кейсы и транспорт</span>
+                <span>VIP и услуги</span>
+            </div>
+        </aside>
+
+        <main class="shop-content">
+            <header class="shop-toolbar">
+                <div>
+                    <span class="toolbar-overline">YAPJ / CEF UI</span>
+                    <h2>Каталог магазина</h2>
+                </div>
+
+                <button class="close-button" id="closeButton" type="button">Закрыть</button>
+            </header>
+
+            <nav class="shop-tabs" id="categoryTabs"></nav>
+
+            <section class="shop-grid" id="productGrid"></section>
+        </main>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="./app.js"></script>
+</body>
+</html>
