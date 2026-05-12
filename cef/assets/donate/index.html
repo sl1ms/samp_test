@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Donate Shop</title>
+    <style>
+        :root {
+            --background-main: #0f1117;
+            --background-surface: #1a1f2e;
+            --background-card: #21283b;
+            --text-main: #ffffff;
+            --text-muted: #b9c2d9;
+            --accent: #4f8cff;
+            --accent-hover: #3d79ea;
+            --danger: #d95050;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: var(--text-main);
+        }
+
+        body {
+            background: radial-gradient(circle at top, #1a2338 0%, var(--background-main) 65%);
+            min-height: 100vh;
+            padding: 16px;
+        }
+
+        .shop {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(14, 18, 28, 0.85);
+            border: 1px solid #2a344c;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--background-surface);
+            padding: 14px 18px;
+            border-bottom: 1px solid #2a344c;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .balance {
+            background: #101726;
+            border: 1px solid #2f3f63;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-weight: 600;
+        }
+
+        .button {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: 0.15s ease;
+        }
+
+        .buttonClose {
+            background: var(--danger);
+            font-weight: 600;
+        }
+
+        .buttonClose:hover {
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 12px;
+            background: #131a2a;
+            border-bottom: 1px solid #2a344c;
+        }
+
+        .tab {
+            border: 1px solid #314061;
+            background: #182036;
+            border-radius: 999px;
+            padding: 8px 14px;
+            cursor: pointer;
+            white-space: nowrap;
+            color: var(--text-muted);
+            transition: 0.15s ease;
+        }
+
+        .tab:hover,
+        .tab.isActive {
+            color: var(--text-main);
+            border-color: var(--accent);
+            background: #21335d;
+        }
+
+        .catalog {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 12px;
+            padding: 16px;
+        }
+
+        .card {
+            background: var(--background-card);
+            border: 1px solid #2f3c5c;
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 200px;
+        }
+
+        .cardTitle {
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .cardDescription {
+            color: var(--text-muted);
+            line-height: 1.35;
+            flex-grow: 1;
+        }
+
+        .cardFooter {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .price {
+            font-weight: 700;
+            background: #0f1525;
+            border: 1px solid #293756;
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+
+        .amountInput {
+            width: 56px;
+            border-radius: 8px;
+            border: 1px solid #314061;
+            background: #0f1525;
+            padding: 6px 8px;
+            text-align: center;
+        }
+
+        .buyButton {
+            margin-left: auto;
+            background: var(--accent);
+            font-weight: 600;
+            padding: 7px 11px;
+        }
+
+        .buyButton:hover {
+            background: var(--accent-hover);
+        }
+
+        .emptyState {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--text-muted);
+            padding: 30px 10px;
+        }
+
+        .statusBar {
+            min-height: 38px;
+            padding: 10px 16px;
+            border-top: 1px solid #2a344c;
+            color: var(--text-muted);
+            background: #121827;
+        }
+    </style>
+</head>
+<body>
+    <div class="shop">
+        <div class="header">
+            <div class="title">Донат-магазин</div>
+            <div class="controls">
+                <div class="balance" id="balanceValue">Баланс: 0 RUB</div>
+                <button class="button buttonClose" id="closeButton">Закрыть</button>
+            </div>
+        </div>
+        <div class="tabs" id="tabsContainer"></div>
+        <div class="catalog" id="catalogContainer"></div>
+        <div class="statusBar" id="statusText">Загрузка каталога...</div>
+    </div>
+
+    <script>
+        const categoryMap = new Map([
+            [0, "Акции"],
+            [1, "Набор новичков"],
+            [2, "Кейсы"],
+            [3, "Транспорт"],
+            [4, "ВИП"],
+            [5, "Услуги"]
+        ]);
+
+        const state = {
+            activeCategoryId: 0,
+            products: []
+        };
+
+        const tabsContainer = document.getElementById("tabsContainer");
+        const catalogContainer = document.getElementById("catalogContainer");
+        const balanceValue = document.getElementById("balanceValue");
+        const statusText = document.getElementById("statusText");
+        const closeButton = document.getElementById("closeButton");
+
+        const isMockBridge = typeof cef === "undefined";
+
+        function getCefBridge() {
+            if (!isMockBridge) {
+                return cef;
+            }
+
+            return {
+                emit: (...argumentsList) => {
+                    console.log("[MOCK CEF EMIT]", ...argumentsList);
+                },
+                on: () => {}
+            };
+        }
+
+        const bridge = getCefBridge();
+
+        function loadMockCatalog() {
+            state.products = [
+                { id: 1, categoryId: 0, title: "Акция x2 коинов", price: 149, description: "Удваивает пополнение на 24 часа" },
+                { id: 2, categoryId: 0, title: "Скидка 25% на VIP", price: 199, description: "Одноразовая скидка на любую VIP услугу" },
+                { id: 3, categoryId: 1, title: "Набор Новичков S", price: 249, description: "50000$, basic car, 3 repair coupons" },
+                { id: 4, categoryId: 1, title: "Набор Новичков L", price: 499, description: "150000$, bike, 10 repair coupons" },
+                { id: 5, categoryId: 2, title: "Кейс Бронза", price: 99, description: "Случайные предметы и валюта" },
+                { id: 6, categoryId: 2, title: "Кейс Платина", price: 349, description: "Повышенный шанс редкого дропа" },
+                { id: 7, categoryId: 3, title: "Sultan RS (365 дней)", price: 799, description: "Персональный транспорт в гараже" },
+                { id: 8, categoryId: 3, title: "Infernus (30 дней)", price: 599, description: "Временный транспорт высокого класса" },
+                { id: 9, categoryId: 4, title: "VIP Silver (30 дней)", price: 299, description: "Бонус к зарплате и командам" },
+                { id: 10, categoryId: 4, title: "VIP Gold (30 дней)", price: 599, description: "Максимальный набор VIP преимуществ" },
+                { id: 11, categoryId: 5, title: "Смена ника", price: 149, description: "Единоразовая смена имени персонажа" },
+                { id: 12, categoryId: 5, title: "Разбан аккаунта", price: 999, description: "Снятие активной блокировки" }
+            ];
+
+            balanceValue.textContent = "Баланс: 1000 RUB";
+            setStatus("Mock-режим: каталог загружен");
+            renderCatalog();
+        }
+
+        function renderTabs() {
+            tabsContainer.innerHTML = "";
+
+            for (const [categoryId, categoryTitle] of categoryMap.entries()) {
+                const tabElement = document.createElement("button");
+                tabElement.className = "tab";
+                tabElement.textContent = categoryTitle;
+                tabElement.dataset.categoryId = String(categoryId);
+
+                if (categoryId === state.activeCategoryId) {
+                    tabElement.classList.add("isActive");
+                }
+
+                tabElement.addEventListener("click", () => {
+                    state.activeCategoryId = categoryId;
+                    renderTabs();
+                    renderCatalog();
+                });
+
+                tabsContainer.appendChild(tabElement);
+            }
+        }
+
+        function renderCatalog() {
+            const visibleProducts = state.products.filter((productEntry) => productEntry.categoryId === state.activeCategoryId);
+            catalogContainer.innerHTML = "";
+
+            if (!visibleProducts.length) {
+                const emptyStateElement = document.createElement("div");
+                emptyStateElement.className = "emptyState";
+                emptyStateElement.textContent = "В этой категории пока нет доступных товаров";
+                catalogContainer.appendChild(emptyStateElement);
+                return;
+            }
+
+            for (const productEntry of visibleProducts) {
+                const cardElement = document.createElement("div");
+                cardElement.className = "card";
+                cardElement.innerHTML = `
+                    <div class="cardTitle">${productEntry.title}</div>
+                    <div class="cardDescription">${productEntry.description}</div>
+                    <div class="cardFooter">
+                        <div class="price">${productEntry.price} RUB</div>
+                        <input class="amountInput" type="number" min="1" max="100" value="1" />
+                        <button class="button buyButton">Купить</button>
+                    </div>
+                `;
+
+                const amountInput = cardElement.querySelector(".amountInput");
+                const buyButton = cardElement.querySelector(".buyButton");
+
+                buyButton.addEventListener("click", () => {
+                    const amountValue = Math.max(1, Number(amountInput.value || 1));
+                    bridge.emit("donate:buy", productEntry.id, amountValue);
+
+                    if (isMockBridge) {
+                        setStatus(`Mock-покупка: ${productEntry.title} x${amountValue}`);
+                    }
+                });
+
+                catalogContainer.appendChild(cardElement);
+            }
+        }
+
+        function setStatus(statusMessage) {
+            statusText.textContent = statusMessage;
+        }
+
+        bridge.on("donate:set-balance", (balanceValueRub) => {
+            balanceValue.textContent = `Баланс: ${balanceValueRub} RUB`;
+        });
+
+        bridge.on("donate:catalog-item", (productId, categoryId, title, price, description) => {
+            state.products.push({
+                id: Number(productId),
+                categoryId: Number(categoryId),
+                title: String(title),
+                price: Number(price),
+                description: String(description)
+            });
+        });
+
+        bridge.on("donate:catalog-end", () => {
+            renderCatalog();
+            setStatus("Каталог загружен");
+        });
+
+        bridge.on("donate:purchase-result", (successValue, messageText) => {
+            const isSuccess = Number(successValue) === 1;
+            statusText.style.color = isSuccess ? "#8ad58a" : "#ff8a8a";
+            setStatus(String(messageText));
+        });
+
+        closeButton.addEventListener("click", () => {
+            bridge.emit("donate:close");
+        });
+
+        renderTabs();
+        renderCatalog();
+
+        if (isMockBridge) {
+            loadMockCatalog();
+        }
+
+        bridge.emit("donate:client-ready");
+    </script>
+</body>
+</html>
